@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 import model
+import security
 
 NEEDED = 15
 DB = Path("data/typeguard.db")
@@ -46,6 +47,7 @@ class Attempt(BaseModel):
     password: str
     keys: list[tuple[int, float, float]]
     typist: str = ""
+    pin: str = ""
 
 
 def digest(password: str, salt: str) -> str:
@@ -103,8 +105,11 @@ def enrol(a: Attempt):
     p = load(name)
     if not p:
         check_password(name, a.password)   # only when a user is created
+        if not (a.pin.isdigit() and len(a.pin) == 6):
+            raise HTTPException(400, "First choose a 6-digit security code.")
         salt = os.urandom(16).hex()
-        p = {"salt": salt, "hash": digest(a.password, salt), "timings": [], "vectors": []}
+        p = {"salt": salt, "hash": digest(a.password, salt), "pin": digest(a.pin, salt),
+             "timings": [], "vectors": []}
     if not hmac.compare_digest(p["hash"], digest(a.password, p["salt"])):
         raise HTTPException(400, "That is not the password this user started with.")
     if len(p["timings"]) >= NEEDED:
@@ -120,10 +125,13 @@ def enrol(a: Attempt):
 
 @app.post("/check")
 def check(a: Attempt):
+    if security.wait(a.username):
+        raise HTTPException(429, f"Too many failed tries. Wait {security.wait(a.username)} seconds.")
     p = load(a.username)
     if not p or len(p["timings"]) < NEEDED:
         raise HTTPException(400, "This user has no complete profile yet.")
     if not hmac.compare_digest(p["hash"], digest(a.password, p["salt"])):
+        security.failed(a.username)
         return {"password": False}
     times, vector = prepare(a)
     if len(p["timings"][0]) != len(times):
@@ -136,6 +144,7 @@ def check(a: Attempt):
     reason = model.attack_reason(seen, times, len(a.keys))
     run("INSERT INTO seen VALUES (?, ?)", (a.username, json.dumps(times.tolist())))
     if reason:
+        security.failed(a.username)
         return {"password": True, "blocked_by": reason}
     result = {"password": True,
               "distance": model.judge(model.distance, np.array(p["timings"]), times)}
@@ -143,6 +152,17 @@ def check(a: Attempt):
         result["transformer"] = model.judge(model.euclid, np.array(p["vectors"]), vector)
     result["final"] = {"decision": combine(result)}
     run("INSERT INTO attempts VALUES (?, ?, ?)", (a.username, a.typist, json.dumps(result)))
+    decision = result["final"]["decision"]
+    if decision == "allow":
+        security.failures.pop(a.username, None)
+        result["session"] = security.new_session(a.username)
+    elif decision == "block":
+        security.failed(a.username)
+    else:
+        sample = {"timings": times.tolist(), "vector": None if vector is None else vector.tolist()}
+        result["code_token"] = security.new_code(a.username, sample, show=not p.get("pin"))
+        result["own_code"] = bool(p.get("pin"))
+    result["has_code"] = bool(p.get("pin"))
     return {**result, "explain": model.explain(np.array(p["timings"]), times, len(a.keys))}
 
 
@@ -151,11 +171,29 @@ def report():
     rows = [(account, typist, json.loads(r)) for account, typist, r in run("SELECT * FROM attempts")]
     out = {}
     for method in ("final", "distance", "transformer"):
-        own = [r[method]["decision"] == "allow" for a, t, r in rows if a == t and method in r]
-        others = [r[method]["decision"] == "allow" for a, t, r in rows if a != t and method in r]
-        out[method] = {"owner_stopped": own.count(False), "owner": len(own),
-                       "other_allowed": others.count(True), "other": len(others)}
+        out[method] = {}
+        for group, same in (("owner", True), ("other", False)):
+            got = [r[method]["decision"] for a, t, r in rows if (a == t) == same and method in r]
+            out[method][group] = {"in": got.count("allow"), "code": got.count("second check"),
+                                  "blocked": got.count("block"), "total": len(got)}
     return out
+
+
+class Pin(BaseModel):
+    token: str
+    pin: str
+
+
+@app.post("/pin")
+def set_pin(body: Pin):
+    """Only someone already logged in can set or change the security code."""
+    session = security.sessions.get(body.token)
+    if not session or not (body.pin.isdigit() and len(body.pin) == 6):
+        raise HTTPException(400, "Log in first, then choose 6 digits.")
+    p = load(session["user"])
+    p["pin"] = digest(body.pin, p["salt"])
+    run("UPDATE users SET profile = ? WHERE name = ?", (json.dumps(p), session["user"]))
+    return {"saved": True}
 
 
 @app.delete("/users/{name}")
@@ -164,3 +202,30 @@ def delete(name: str):
     run("DELETE FROM seen WHERE account = ?", (name,))
     run("DELETE FROM attempts WHERE account = ? OR typist = ?", (name, name))
     return users()
+
+
+KEEP = 30          # newest logins kept in a profile
+
+
+class Code(BaseModel):
+    token: str
+    code: str
+
+
+@app.post("/verify")
+def verify(c: Code):
+    """A correct code proves who it is, so the profile may safely learn this login."""
+    try:
+        user, sample = security.use_code(c.token, c.code, lambda user, code: (
+            None if not load(user).get("pin")
+            else hmac.compare_digest(load(user)["pin"], digest(code.strip(), load(user)["salt"]))))
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+    p = load(user)
+    p["timings"] = (p["timings"] + [sample["timings"]])[-KEEP:]
+    if sample["vector"] is not None:
+        p["vectors"] = (p["vectors"] + [sample["vector"]])[-KEEP:]
+    run("UPDATE users SET profile = ? WHERE name = ?", (json.dumps(p), user))
+    return {"session": security.new_session(user), "has_code": bool(p.get("pin"))}
+
+

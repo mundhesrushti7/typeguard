@@ -17,6 +17,8 @@ def client(tmp_path, monkeypatch):
     monkeypatch.delenv("TYPEGUARD_CAPTURE", raising=False)
     monkeypatch.setattr(main, "DB", tmp_path / "test.db")
     monkeypatch.setattr(main, "embed", None)  # the distance method alone
+    for store in (main.security.failures, main.security.locked_until, main.security.pending, main.security.sessions):
+        store.clear()
     for table in ("users (name TEXT PRIMARY KEY, profile TEXT)",
                   "attempts (account TEXT, typist TEXT, result TEXT)", "seen (account TEXT, timing TEXT)"):
         main.run(f"CREATE TABLE IF NOT EXISTS {table}")
@@ -28,7 +30,7 @@ def attempt(rng, hold=90, gap=180, password=PASSWORD):
     for i, ch in enumerate(PASSWORD.upper()):
         t += gap + i * 9 + rng.gauss(0, 30)
         keys.append([ord(ch), t, t + hold + (i % 4) * 20 + rng.gauss(0, 12)])
-    return {"username": "mia", "password": password, "keys": keys, "typist": "mia"}
+    return {"username": "mia", "password": password, "keys": keys, "typist": "mia", "pin": "482913"}
 
 
 def enrol(client, rng):
@@ -67,3 +69,38 @@ def test_both_methods_must_agree():
     assert main.combine({"distance": yes, "transformer": no}) == "second check"
     assert main.combine({"distance": no, "transformer": no}) == "block"
     assert not model.too_regular(np.random.default_rng(0).uniform(0.05, 0.3, 13), 5)
+
+
+def test_lockout_after_five_failures(client):
+    rng = random.Random(3)
+    enrol(client, rng)
+    for _ in range(5):
+        client.post("/check", json=attempt(rng, password="wrong password"))
+    assert client.post("/check", json=attempt(rng)).status_code == 429
+
+
+def test_code_opens_a_session_and_teaches_the_profile(client, monkeypatch):
+    rng = random.Random(4)
+    enrol(client, rng)
+    monkeypatch.setattr(main, "combine", lambda result: "second check")
+    token = client.post("/check", json=attempt(rng)).json()["code_token"]
+    code = "482913"   # the code chosen when the user was created
+    assert "session" in client.post("/verify", json={"token": token, "code": code}).json()
+    assert len(main.load("mia")["timings"]) == main.NEEDED + 1
+
+
+def test_security_code_needs_a_login_to_change(client):
+    assert client.post("/pin", json={"token": "x", "pin": "111111"}).status_code == 400
+    enrol(client, random.Random(6))
+    token = main.security.new_session("mia")
+    assert client.post("/pin", json={"token": token, "pin": "111111"}).status_code == 200
+
+
+def test_one_wrong_code_locks_the_account(client, monkeypatch):
+    rng = random.Random(7)
+    enrol(client, rng)
+    monkeypatch.setattr(main, "combine", lambda result: "second check")
+    token = client.post("/check", json=attempt(rng)).json()["code_token"]
+    assert client.post("/verify", json={"token": token, "code": "000000"}).status_code == 400
+    assert client.post("/verify", json={"token": token, "code": "482913"}).status_code == 400
+    assert client.post("/check", json=attempt(rng)).status_code == 429

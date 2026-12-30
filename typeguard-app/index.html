@@ -1,89 +1,106 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TypeGuard</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TypeGuard</title>
 <style>
-:root{--a:#c2410c;--l:#eadfd8}*{box-sizing:border-box}
+:root{--a:#c2410c;--l:#eadfd8}*{box-sizing:border-box}[hidden]{display:none!important}
 body{font:16px/1.5 system-ui;margin:0;background:#fffaf7;color:#1c1512}main{max-width:600px;margin:32px auto;padding:0 16px}
-nav{display:flex;gap:8px;margin-bottom:16px}button,input{font:inherit;border:1px solid var(--l);border-radius:12px;padding:12px 16px;background:#fff;color:inherit}
-button{cursor:pointer}button.on{background:var(--a);color:#fff;border-color:var(--a)}button:disabled{opacity:.4;cursor:default}
-nav button{flex:1;font-weight:600}input,select{width:100%;margin:8px 0}select{font:inherit;border:1px solid var(--l);border-radius:12px;padding:12px;background:#fff}
-.card{background:#fff;border:1px solid var(--l);border-radius:16px;padding:18px;margin:12px 0}
+nav{display:flex;gap:8px;margin-bottom:16px}button,input,select{font:inherit;border:1px solid var(--l);border-radius:12px;padding:12px 16px;background:#fff;color:inherit}
+button{cursor:pointer}button.on{background:var(--a);color:#fff;border-color:var(--a)}nav button{flex:1;font-weight:600}input,select{width:100%;margin:6px 0}
+.mask{-webkit-text-security:disc}.card{background:#fff;border:1px solid var(--l);border-radius:16px;padding:18px;margin:12px 0}
 .bar{height:12px;background:var(--l);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--a);width:0}
 .allow{background:#e7f6ea;border-color:#8fcf9d}.check{background:#fff4d6;border-color:#e8c35a}.block{background:#fde7e4;border-color:#e99a90}
-.big{font-size:22px;font-weight:700}
-.keys{display:flex;gap:6px;overflow-x:auto;padding:8px 0}.key{min-width:46px;text-align:center;font-size:12px}
-.key b{display:block;border-radius:8px;padding:8px 2px;margin-bottom:4px;border:1px solid var(--l)}
-.lv0{background:#e7f6ea}.lv1{background:#fff4d6}.lv2{background:#fde7e4}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 0;border-top:1px solid var(--l)}
-</style>
-<main><h1>TypeGuard</h1>
-<nav><button id="tab-set">1. Create user</button><button id="tab-test">2. Test</button></nav>
+.big{font-size:22px;font-weight:700}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 4px;border-top:1px solid var(--l)}
+.keys{display:flex;gap:6px;overflow-x:auto}.key{min-width:46px;text-align:center;font-size:12px}.key b{display:block;border-radius:8px;padding:8px 2px;margin-bottom:4px;border:1px solid var(--l)}
+.lv0{background:#e7f6ea}.lv1{background:#fff4d6}.lv2{background:#fde7e4}
+</style></head><body><main><h1>TypeGuard</h1>
+<nav><button id="tab-set">Create user</button><button id="tab-login">Log in</button><button id="tab-details">Details</button></nav>
 
-<section id="set">
- <div class="card"><p>Enter a <b>username</b>, then type that user's <b>new demo password</b> (12 to about 45 characters; a few unrelated words work well, spaces allowed; it must not contain the username) and press <b>Enter</b> 15 times. Only that person types.</p>
-  <input id="name" placeholder="Username, e.g. asha" autocomplete="off">
-  <input id="box-set" type="password" autocomplete="off" placeholder="Password, then Enter">
+<section id="set" hidden>
+ <div class="card">Choose a username, a 6-digit security code and a password of 12 or more characters. Type the password and press <b>Enter</b> 15 times.
+  <input id="name" placeholder="Username" autocomplete="off">
+  <input id="pin" class="mask" inputmode="numeric" maxlength="6" placeholder="6-digit security code" autocomplete="off">
+  <input id="box-set" type="password" autocomplete="new-password" placeholder="Password, then Enter">
   <div class="bar"><i id="fill"></i></div><p id="count" class="big"></p></div>
  <div class="card"><b>Users</b><table id="users"></table></div>
 </section>
 
-<section id="test" hidden>
- <label>Log in to whose account?<select id="account"></select></label>
- <label>Who is really typing? (for the scoreboard)<select id="typist"></select></label>
- <input id="box-test" type="password" autocomplete="off" placeholder="That account's password, then Enter">
- <div id="results" aria-live="polite"></div>
- <div class="card" id="why" hidden><b>Why? Your rhythm against the owner's habit</b>
-  <label><input type="checkbox" id="reveal" style="width:auto"> Show the keys</label>
-  <p><small>Top row: pause before each key. Bottom row: how long it was held. Green is normal, yellow different, red very different. Numbers are milliseconds. This explains the timing-distance method only, not the Transformer.</small></p>
-  <div class="keys" id="keys"></div><ul id="reasons"></ul></div>
- <div class="card"><b>Scoreboard, all accounts</b><table id="board"></table></div>
+<section id="login" hidden>
+ <div id="form">
+  <label>Username<select id="account"></select></label>
+  <label>Who is really typing? (for the test scores)<select id="typist"></select></label>
+  <label>Password<input id="box-login" type="password" autocomplete="new-password" placeholder="Password, then Enter"></label>
+  <div id="verdict" aria-live="polite"></div>
+  <div class="card check" id="otp" hidden><b>Enter your security code</b><br><small id="otp-help"></small>
+   <input id="code" class="mask" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 digits"><button id="verify" class="on">Verify</button></div>
+ </div>
+ <div id="welcome" hidden>
+  <div class="card allow"><div class="big" id="hello"></div><p id="how"></p><button id="logout">Log out</button></div>
+  <div class="card" id="pin-card" hidden><b>This account has no security code yet</b><input id="new-pin" class="mask" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 digits"><button id="save-pin">Save code</button></div>
+ </div>
+</section>
+
+<section id="details" hidden>
+ <div id="results"><div class="card">Log in once to see the details of that check.</div></div>
+ <div class="card" id="why" hidden><b>Rhythm against the owner's habit</b> <label><input type="checkbox" id="reveal" style="width:auto"> Show keys</label>
+  <p><small>Top: pause before each key. Bottom: how long it was held (ms). Red is very different. Timing-distance method only.</small></p><div class="keys" id="keys"></div><ul id="reasons"></ul></div>
+ <div class="card"><b>Test scores</b><table id="board"></table><details><summary>Compare the two methods</summary><table id="detail"></table></details></div>
 </section>
 <p id="msg" role="status"></p></main>
 <script>
-const $=id=>document.getElementById(id), NAMES={final:"Final decision (both methods must agree)",distance:"Timing distance",transformer:"Deep learning (Transformer)"};
-let keys=[],down={},submit=false,busy=false;
-async function call(url,opts){const r=await fetch(url,opts),d=await r.json();if(!r.ok)throw Error(typeof d.detail=="string"?d.detail:"Request failed");return d}
-function clear(){keys=[];down={};submit=false;$("box-set").value=$("box-test").value=""}
-function progress(n,need){$("fill").style.width=Math.min(100,100*n/need)+"%";$("count").textContent=!n?"":n>=need?"✓ Profile ready":`${n} of ${need} saved`}
-async function load(){const list=await call("/users"),name=$("name").value.trim().toLowerCase(),mine=list.find(u=>u.name==name);
- progress(mine?mine.count:0,15);
- const t=$("users");t.innerHTML="";for(const u of list){const row=t.insertRow();row.insertCell().textContent=u.name;row.insertCell().textContent=u.count>=u.needed?"ready":`${u.count} of ${u.needed}`;
-  const b=document.createElement("button");b.textContent="Delete";b.onclick=async()=>{if(confirm("Delete this user and their attempts?")){await call("/users/"+encodeURIComponent(u.name),{method:"DELETE"});load()}};row.insertCell().append(b)}
- for(const [id,extra] of [["account",[]],["typist",["guest"]]]){const sel=$(id),old=sel.value;sel.innerHTML="";
-  for(const n of [...list.filter(u=>u.count>=u.needed).map(u=>u.name),...extra])sel.add(new Option(n,n));if([...sel.options].some(o=>o.value==old))sel.value=old}
- return list}
-function page(name){clear();$("msg").textContent="";
- for(const p of ["set","test"]){$(p).hidden=p!=name;$("tab-"+p).className=p==name?"on":""}
- load();if(name=="test")board()}
-async function board(){const r=await call("/report");
- $("board").innerHTML="<tr><th>Method</th><th>Owner wrongly stopped</th><th>Others wrongly let in</th></tr>"+Object.keys(NAMES).map(k=>`<tr><td>${NAMES[k]}</td><td>${r[k].owner_stopped} of ${r[k].owner}</td><td>${r[k].other_allowed} of ${r[k].other}</td></tr>`).join("")}
-function show(d){
- if(!d.password){$("results").innerHTML='<div class="card block"><div class="big">✗ Wrong password</div>Not counted. Try again.</div>';return}
- const text={allow:["allow","✓ Allowed","This rhythm looks like the owner."],"second check":["check","? Second check","Unsure: ask for another proof, such as a code."],block:["block","✗ Blocked","This rhythm does not look like the owner."]};
- if(d.blocked_by){$("results").innerHTML=`<div class="card block"><div class="big">✗ Attack blocked</div>${d.blocked_by}</div>`;return}
- $("results").innerHTML=Object.keys(NAMES).filter(k=>d[k]).map(k=>{const[c,title,why]=text[d[k].decision];
-  return `<div class="card ${c}"><small>${NAMES[k]}</small><div class="big">${title}</div>${why}${d[k].score===undefined?"":`<br><small>Difference ${d[k].score}, allowed up to ${d[k].limit}. Lower is closer to the owner.</small>`}</div>`}).join("")}
-let last=null;
+const $=id=>document.getElementById(id), NAMES={final:"Final decision",distance:"Timing distance",transformer:"Transformer"};
+let keys=[],down={},submit=false,busy=false,token=null,otp=null,last=null;
+async function call(url,body,method){const r=await fetch(url,body?{method:method||"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{method:method||"GET"}),d=await r.json();
+ if(!r.ok)throw Error(typeof d.detail=="string"?d.detail:"Request failed");return d}
+const say=t=>$("msg").textContent=t||"";
+function clear(){keys=[];down={};submit=false;$("box-set").value=$("box-login").value=""}
+async function users(){const list=await call("/users"),t=$("users");t.innerHTML="";
+ for(const u of list){const row=t.insertRow();row.insertCell().textContent=u.name;row.insertCell().textContent=u.count>=u.needed?"ready":`${u.count} of ${u.needed}`;
+  const b=document.createElement("button");b.textContent="Delete";b.onclick=async()=>{if(confirm("Delete this user?")){await call("/users/"+encodeURIComponent(u.name),null,"DELETE");users()}};row.insertCell().append(b)}
+ const ready=list.filter(u=>u.count>=u.needed).map(u=>u.name);
+ for(const[id,first] of [["account",[]],["typist",[["","The account owner"]]]]){const sel=$(id),old=sel.value;sel.innerHTML="";
+  for(const[v,label] of [...first,...ready.map(n=>[n,n]),...(id=="typist"?[["guest","Someone else"]]:[])])sel.add(new Option(label,v));
+  if([...sel.options].some(o=>o.value==old))sel.value=old}
+ return ready}
+function page(name){clear();say();for(const p of ["set","login","details"]){$(p).hidden=p!=name;$("tab-"+p).className=p==name?"on":""}users();if(name=="details")board()}
+function welcome(how,hasCode){$("form").hidden=true;$("welcome").hidden=false;$("otp").hidden=true;$("verdict").innerHTML="";
+ $("hello").textContent=`✓ You're in, ${$("account").value}`;$("how").textContent=how;$("pin-card").hidden=hasCode}
+function logout(){token=otp=null;$("form").hidden=false;$("welcome").hidden=true;$("otp").hidden=true;$("verdict").innerHTML="";$("code").value="";clear();say()}
+const verdict=(c,title,text)=>`<div class="card ${c}"><div class="big">${title}</div>${text}</div>`;
+const LOOK={allow:["allow","✓ Matched"],"second check":["check","? Unsure"],block:["block","✗ Did not match"]};
+function details(d){
+ $("results").innerHTML=d.blocked_by?verdict("block","✗ Attack blocked",d.blocked_by):Object.keys(NAMES).filter(k=>d[k]).map(k=>{const[c,t]=LOOK[d[k].decision];
+  return verdict(c,t,NAMES[k]+(d[k].score===undefined?"":`: difference ${d[k].score}, allowed up to ${d[k].limit}`))}).join("")}
 const level=p=>!p?"":"lv"+(Math.abs(p.z)<1.5?0:Math.abs(p.z)<3?1:2);
-function label(code){return code==32?"␣":code==16?"⇧":code==20?"Caps":String.fromCharCode(code>=96&&code<=105?code-48:code)}
-function why(){
- $("why").hidden=!last;if(!last)return;const{parts,codes}=last,show=$("reveal").checked,name=i=>show?`“${label(codes[i])}”`:`key ${i+1}`;
+const label=c=>c==32?"␣":c==16?"⇧":c==20?"Caps":String.fromCharCode(c>=96&&c<=105?c-48:c);
+function why(){$("why").hidden=!last;if(!last)return;const{parts,codes}=last,show=$("reveal").checked,name=i=>show?`“${label(codes[i])}”`:`key ${i+1}`;
  $("keys").innerHTML=parts.map((k,i)=>`<div class="key"><b class="${level(k.pause)}">${k.pause?k.pause.now:"–"}</b><b class="${level(k.hold)}">${k.hold.now}</b>${show?label(codes[i]):i+1}</div>`).join("");
- const found=parts.flatMap((k,i)=>[[k.hold,`held ${name(i)}`,"longer","shorter"],[k.pause,`paused before ${name(i)}`,"longer","less"]]).filter(f=>f[0]&&Math.abs(f[0].z)>=1.5)
-  .sort((a,b)=>Math.abs(b[0].z)-Math.abs(a[0].z)).slice(0,3);
- $("reasons").innerHTML=found.map(([p,what,more,fewer])=>`<li>You ${what} ${p.z>0?more:fewer} than usual: ${p.now} ms, usually ${p.usual} ms.</li>`).join("")||"<li>Nothing stands out. Your timing is close to the owner's.</li>"}
-async function send(box){
- const setting=box.id=="box-set";
- const body=JSON.stringify({username:setting?$("name").value:$("account").value,password:box.value,keys,typist:$("typist").value});
- const codes=[...keys].sort((a,b)=>a[1]-b[1]).map(k=>k[0]);clear();if(busy)return;busy=true;const opts={method:"POST",headers:{"Content-Type":"application/json"},body};
- try{$("msg").textContent="";
-  if(setting){const d=await call("/enrol",opts);await load();progress(d.count,d.needed)}else{const d=await call("/check",opts);show(d);last=d.explain?{parts:d.explain,codes}:null;why();await board()}
- }catch(e){$("msg").textContent=e.message}busy=false}
-for(const box of [$("box-set"),$("box-test")]){
+ $("reasons").innerHTML=parts.flatMap((k,i)=>[[k.hold,`held ${name(i)}`],[k.pause,`paused before ${name(i)}`]]).filter(f=>f[0]&&Math.abs(f[0].z)>=1.5).sort((a,b)=>Math.abs(b[0].z)-Math.abs(a[0].z)).slice(0,3)
+  .map(([p,what])=>`<li>You ${what}: ${p.now} ms, usually ${p.usual} ms.</li>`).join("")}
+async function board(){const r=await call("/report");
+ const table=m=>"<tr><th>Who typed</th><th>Let in</th><th>Asked for code</th><th>Blocked</th></tr>"+[["The real owner",m.owner],["Someone else",m.other]].map(([n,g])=>`<tr><td>${n}</td><td>${g.in}</td><td>${g.code}</td><td>${g.blocked}</td></tr>`).join("");
+ $("board").innerHTML=table(r.final);$("detail").innerHTML=["distance","transformer"].map(k=>`<tr><th colspan="4">${NAMES[k]}</th></tr>`+table(r[k])).join("")}
+async function enrol(body){const d=await call("/enrol",body);await users();
+ const done=d.count>=d.needed;$("fill").style.width=(done?0:100*d.count/d.needed)+"%";$("count").textContent=done?"":`${d.count} of ${d.needed} saved`;
+ if(done){$("name").value=$("pin").value="";say(`✓ ${d.name} is ready. You can log in now.`)}}
+async function login(body,codes){$("otp").hidden=true;$("verdict").innerHTML="";const d=await call("/check",body);
+ if(!d.password){$("verdict").innerHTML=verdict("block","✗ Wrong password","Try again.");return}
+ details(d);last=d.explain?{parts:d.explain,codes}:null;why();
+ if(d.blocked_by){$("verdict").innerHTML=verdict("block","✗ Blocked",d.blocked_by);return}
+ if(d.session){token=d.session;welcome("Your typing matched.",d.has_code)}
+ else if(d.code_token){otp=d.code_token;$("otp").hidden=false;$("code").value="";$("otp-help").textContent=d.own_code?"Your typing was unsure. Enter the code you chose.":"No code set for this account: use the one in the server terminal.";$("code").focus()}
+ else $("verdict").innerHTML=verdict("block","✗ Blocked","This typing does not look like the owner.")}
+async function send(box){const setting=box.id=="box-set",codes=[...keys].sort((a,b)=>a[1]-b[1]).map(k=>k[0]),account=$("account").value;
+ const body={username:setting?$("name").value:account,password:box.value,keys,typist:setting?"":$("typist").value||account,pin:$("pin").value};
+ clear();if(busy)return;busy=true;say();try{await(setting?enrol(body):login(body,codes))}catch(e){say(e.message)}busy=false}
+for(const box of [$("box-set"),$("box-login")]){
  box.onkeydown=e=>{if(e.key=="Backspace"){e.preventDefault();return clear()}if(e.key=="Enter"){e.preventDefault();submit=true;return}
   if(e.repeat||e.key=="Tab")return;down[e.code]=[e.keyCode,performance.now()]};
- box.onkeyup=e=>{if(down[e.code]){const[c,t]=down[e.code];keys.push([c,t,performance.now()]);delete down[e.code]}
-  if(submit&&!Object.keys(down).length)send(box)};
+ box.onkeyup=e=>{if(down[e.code]){const[c,t]=down[e.code];keys.push([c,t,performance.now()]);delete down[e.code]}if(submit&&!Object.keys(down).length)send(box)};
  box.onblur=clear;box.onpaste=e=>e.preventDefault()}
-$("tab-set").onclick=()=>page("set");$("tab-test").onclick=()=>page("test");
-$("name").oninput=load;$("account").onchange=$("typist").onchange=()=>{clear();$("results").innerHTML="";last=null;why();$("box-test").focus()};
-$("reveal").onchange=why;
-load().then(list=>page(list.some(u=>u.count>=u.needed)?"test":"set"));
-</script></html>
+for(const id of ["pin","code","new-pin"])$(id).oninput=()=>$(id).value=$(id).value.replace(/\D/g,"");
+$("verify").onclick=async()=>{say();try{const d=await call("/verify",{token:otp,code:$("code").value});token=d.session;welcome("Code accepted. Your profile learned this login.",d.has_code)}
+ catch(e){$("otp").hidden=true;$("code").value="";say(e.message)}};
+$("code").onkeydown=e=>{if(e.key=="Enter")$("verify").click()};
+$("save-pin").onclick=async()=>{try{await call("/pin",{token,pin:$("new-pin").value});$("new-pin").value="";$("pin-card").hidden=true;say("Security code saved.")}catch(e){say(e.message)}};
+$("logout").onclick=logout;$("reveal").onchange=why;$("account").onchange=logout;
+for(const p of ["set","login","details"])$("tab-"+p).onclick=()=>page(p);
+users().then(ready=>page(ready.length?"login":"set"));
+</script></body></html>
