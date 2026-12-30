@@ -17,6 +17,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.delenv("TYPEGUARD_CAPTURE", raising=False)
     monkeypatch.setattr(main, "DB", tmp_path / "test.db")
     monkeypatch.setattr(main, "embed", None)  # the distance method alone
+    monkeypatch.setattr(main.security, "STORE", tmp_path / "locks.json")
     for store in (main.security.failures, main.security.locked_until, main.security.pending, main.security.sessions):
         store.clear()
     for table in ("users (name TEXT PRIMARY KEY, profile TEXT)",
@@ -104,3 +105,10 @@ def test_one_wrong_code_locks_the_account(client, monkeypatch):
     assert client.post("/verify", json={"token": token, "code": "000000"}).status_code == 400
     assert client.post("/verify", json={"token": token, "code": "482913"}).status_code == 400
     assert client.post("/check", json=attempt(rng)).status_code == 429
+
+
+def test_lock_is_reported_and_saved(client):
+    for _ in range(5):
+        main.security.failed("mia")
+    assert 0 < client.get("/lock/mia").json()["seconds"] <= 60
+    assert "mia" in main.security.STORE.read_text()

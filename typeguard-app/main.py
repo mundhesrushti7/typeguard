@@ -90,6 +90,11 @@ def page():
     return FileResponse("index.html")
 
 
+@app.get("/lock/{name}")
+def lock_left(name: str):
+    return {"seconds": security.wait(name)}
+
+
 @app.get("/users")
 def users():
     return [{"name": n, "count": len(json.loads(p)["timings"]), "needed": NEEDED}

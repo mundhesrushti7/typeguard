@@ -1,11 +1,24 @@
 """Lockout, one-time codes and sessions. Kept in memory: a restart clears them."""
 
+import json
 import os
 import secrets
 import time
+from pathlib import Path
 
 MAX_FAILURES, CODE_SECONDS = 5, 120
 failures, locked_until, pending, sessions = {}, {}, {}, {}
+
+
+STORE = Path("data/locks.json")   # so that a restart does not lift a lock
+if STORE.exists():
+    locked_until.update(json.loads(STORE.read_text()))
+
+
+def lock(user: str) -> None:
+    locked_until[user] = time.time() + lock_seconds()
+    STORE.parent.mkdir(exist_ok=True)
+    STORE.write_text(json.dumps(locked_until))
 
 
 def lock_seconds() -> int:
@@ -19,7 +32,8 @@ def wait(user: str) -> int:
 def failed(user: str) -> None:
     failures[user] = failures.get(user, 0) + 1
     if failures[user] >= MAX_FAILURES:
-        locked_until[user], failures[user] = time.time() + lock_seconds(), 0
+        failures[user] = 0
+        lock(user)
 
 
 def new_code(user: str, sample: dict, show: bool = True) -> str:
@@ -43,7 +57,7 @@ def use_code(token: str, code: str, own_code_matches):
         right = secrets.compare_digest(item["code"].encode(), code.strip().encode())
     if not right:   # one wrong code locks the account
         del pending[token]
-        locked_until[item["user"]] = time.time() + lock_seconds()
+        lock(item["user"])
         raise ValueError(f"Wrong code. The account is locked for {lock_seconds()} seconds.")
     del pending[token]
     failures.pop(item["user"], None)
